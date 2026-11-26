@@ -8,3 +8,4 @@ pi/*.log
 pi/tmp-build/
 pi/agent/mcp-onboarding.json
 pi/agent/agents/draft-pack.md
+pi/agent/extensions/herdr-agent-state.ts
