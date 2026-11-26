@@ -21,3 +21,5 @@ agent/extensions/node_modules/
 /agent/pi-subagents/
 agent/fff/
 agent/mcp-auth.json
+agent/crashes.json
+agent/**/*.bak-*
