@@ -25,7 +25,8 @@
       "researcher": {
         "disabled": true
       }
-    }
+    },
+    "defaultSubagentContext": "fresh"
   },
   "workingVibeMode": "file",
   "quietStartup": true,
