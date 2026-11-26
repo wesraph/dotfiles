@@ -7,7 +7,7 @@ description: Continuously review a branch (or master) and fix every proven issue
 
 Iterative quality loop: run `branch-review` on the current changes, **fix every
 confirmed issue**, then review again. Repeat until a pass returns zero confirmed
-issues — or the safety cap is hit.
+issues.
 
 Fixing one issue can introduce or reveal another, so a single pass is
 never enough.
@@ -279,10 +279,6 @@ Stop the loop when **any** of these is true:
   branch-review's required-artifact tables (Step 3's artifact list) across
   the whole diff, with every artifact written out; a finding there restarts
   the loop.
-- **Safety cap.** The loop hits a maximum number of passes (default **5**). If
-  you reach the cap without a clean pass, stop, report what remains, and flag
-  that the cap was hit — the branch likely needs human judgement, not more
-  iterations.
 - **No progress.** Two consecutive passes confirm the same set of issues
   without any being resolved. Before stopping: spawn one fresh-context
   `planner` subagent with the stuck diff, the fixes already attempted, and the
@@ -292,8 +288,7 @@ Stop the loop when **any** of these is true:
   You're stuck, not iterating; surface the blocker.
 
 When the loop terminates, summarize every pass: issues found, issues fixed,
-grade. A clean run looks like `3 → 1 → 0`. A capped run looks like
-`4 → 2 → 2 → 1 → 1 (cap)`.
+grade. A clean run looks like `3 → 1 → 0`.
 
 ## Constraints
 
@@ -307,8 +302,8 @@ grade. A clean run looks like `3 → 1 → 0`. A capped run looks like
   the next. Don't interleave.
 - **Re-run build/tests after every fix**, not just at the end. A fix that
   breaks the build is not a fix.
-- **Respect the safety cap.** A loop that never converges is a signal to stop
-  and escalate, not to grind forever.
+- **Loop until clean or stuck.** A loop with no cap still stops when it is
+  stuck: the no-progress rule in Step 5 is the only non-clean exit.
 - **Fixed reviewer count is not a budget.** On a large diff the per-area
   reviewers are the minimum, not an upgrade: skipping them to save tokens
   turns the loop into a review of the last fix.
