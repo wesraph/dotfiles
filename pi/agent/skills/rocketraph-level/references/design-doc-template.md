@@ -4,8 +4,10 @@ Title: `<Level> — Level Design (vX — post review passes 1-N)`. Update the ve
 
 1. **World scale & arena** — content extents (what the minimap `arena` uses), deck heights, speeds and
    crossing times from `CarStats`/`CarController`, round duration, kill plane (`floor.height − 2`).
-2. **Layout at a glance** — ASCII plan (north = −z), then every contracted object with centre, size, spans
-   and top height. State which objects are colliders, which are visuals.
+2. **Layout at a glance** — the draft's rendered plan (`.dream-loop/draft/out/plan.png`, from the draft phase)
+   is the layout figure: one picture, the whole level, framed to the gameplay geometry. The ASCII plan (north = −z)
+   below stays the verifiable textual form — every number in it must match the draft exactly. Then every contracted
+   object with centre, size, spans and top height. State which objects are colliders, which are visuals.
 3. **Materials & colors** — table: colour, roughness, metalness, emissive, intensity, collider. The neon /
    accent discipline in one sentence. Bloom-threshold arithmetic for every emissive colour (see look-lessons).
 4. **Lighting & atmosphere** — a boxed note on what the builder hardcodes vs. what the env JSON drives;

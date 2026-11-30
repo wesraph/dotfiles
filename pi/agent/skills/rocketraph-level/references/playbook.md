@@ -25,7 +25,7 @@ ln -s /home/raph/sources/rocketraph/node_modules node_modules
 make build-sim   # own target (~12 s), not a symlink to the main checkout's
 find rocketraph-rl/target/release/build -name '*.rcgu.o' -delete
 mkdir -p .dream-loop/blender .pi/scratch/review-loop .pi/scratch/e2e .pi/scratch/blender-ws
-cp <skill>/assets/nc_common.py <skill>/assets/nc_selftest.py <skill>/assets/glb_inspect.mjs <skill>/assets/CONVENTIONS.md .dream-loop/blender/
+cp <skill>/assets/nc_common.py <skill>/assets/nc_selftest.py <skill>/assets/glb_inspect.mjs <skill>/assets/draft_level.py <skill>/assets/CONVENTIONS.md .dream-loop/blender/
 cp <skill>/assets/shots.mjs <skill>/assets/vite.nc.config.ts .pi/scratch/e2e/
 blender -b --factory-startup -P .dream-loop/blender/nc_selftest.py -- .dream-loop/out/selftest   # optional sanity
 ```
@@ -53,7 +53,45 @@ enrichment, bots, `ProcessCombat`/`StepPhysics`; `CarStats`/`CarController`/`Gam
 boost, jump impulse, gravity, round duration, camera offset and FOV); shipped `public/levels/*.json`.
 Keep the report as an artifact you can re-read.
 
-## 3. Design review loop
+## 3. Draft — the level's first idea (before the design)
+The layout is the thing most expensive to fix late; render it before anything is modelled. A first-cut
+JSON is enough — the point is the picture, not the numbers. Keep the draft in `.dream-loop/draft/` (gitignored,
+never committed); the `.dream-loop/blender/draft_level.py` script (copied into `.dream-loop/blender/` at setup)
+turns any level JSON into boxes and renders it as a plan and corner views.
+
+- Write the first-cut in `.dream-loop/draft/<name>.level.json` (the final level JSON comes from the integrate
+  phase; this is the draft). A minimal loadable draft:
+  ```json
+  {
+    "version": 1,
+    "name": "<level>-draft",
+    "environment": { "backgroundColor": "#05070f", "fogColor": "#05070f", "fogNear": 60, "fogFar": 320, "ambientColor": "#4a5f9c", "ambientIntensity": 1.2, "skybox": "color", "directionalLight": true, "directionalLightColor": "#8899ff", "directionalLightIntensity": 1.6, "hemisphereLight": true, "floor": { "type": "void", "height": -14 } },
+    "objects": [
+      { "id": "deck_plaza", "type": "platform", "position": { "x": 0, "y": 7, "z": 0 }, "rotation": { "x": 0, "y": 0, "z": 0 }, "size": { "x": 60, "y": 1.2, "z": 60 }, "color": "#48536a", "physics": "static", "visible": false }
+    ],
+    "spawns": { "initialSpawn": { "x": 0, "y": 10, "z": 0 }, "respawnPoints": [ { "x": 0, "y": 10, "z": 0 } ] },
+    "safetyFloors": []
+  }
+  ```
+  Minimal is enough: platforms (colliders), ramps (slopes), jumppad/boostpad/mystery_box/light, spawns and the floor.
+  `physics: "none"` platforms and ramps are skipped too (skyline decoration: no gameplay role). The builder needs
+  `environment` to exist (skybox 'color' + the fog/ambient/directional block above); copy the shape from a shipped level
+  and shrink it. GLBs are skipped entirely — the draft is a colliders-and-markers rendering; the real GLBs come at
+  integrate time. The summary line lists the skipped ids (bounded).
+- Render it (from the worktree root):
+  `blender --background --factory-startup -P .dream-loop/blender/draft_level.py -- .dream-loop/draft/<name>.level.json .dream-loop/draft/out`
+- Look at `out/plan.png` first — it is "the layout at a glance": ortho top-down, north = −z, decks dark, ramps teal,
+  pads green/amber, spawn markers cyan, mystery boxes pink, bulbs in their own colours. Then one or two angle views
+  (`out/perspective.png`, `out/angle_00.png` … `angle_07.png`) for the 3D feel. Re-render after every design iteration
+  (~10 s). GLBs never appear; the summary line lists the skipped ids.
+- If the draft feeds the design doc, one vision reviewer per run over the plan and up to six corner views (≤ 7 images);
+  the parent checks the numbers against the JSON first. The plan view is the authoritative layout; geometry errors there
+  mean JSON errors, not render errors.
+- The draft is never committed and never replaces the final JSON. Editing the draft means editing the layout; there is
+  no "draft mode" in the game — a `?level=` load of the draft JSON is the optional in-game check, but the final visual
+  loop (§7) owns in-game captures and quality tiers.
+
+## 4. Design review loop
 Prompt skeleton (fresh context, read-only): repo path, doc path, "read the ENTIRE doc, verify every numeric or
 behavioural claim against the code; a finding counts only with proof (doc section + file:line or arithmetic);
 Section 'Risks' lists accepted limitations — flag only inaccurate descriptions; check internal consistency of
@@ -62,7 +100,7 @@ verified fine, grade PASS/FAIL". Give a prioritised checklist of the 8–10 risk
 lens. Verify each finding yourself (read the cited lines, redo the arithmetic), fix the doc, re-run with one
 fresh reviewer. Stop at PASS; expect 6–10 passes on a first design.
 
-## 4. Modeling
+## 5. Modeling
 - Write `.dream-loop/blender/CONVENTIONS.md` from the template with the level's palette, zones and contracted
   objects (coordinates from the design doc). Zone split that worked: decks / towers+props / scenery / look-dev.
 - Launch all zones in ONE workflow (`runs.all`, `async: true`, per-child `cwd`, `worktree: false`,
@@ -78,7 +116,7 @@ fresh reviewer. Stop at PASS; expect 6–10 passes on a first design.
 - Assembly: one worker appends the `NC_<zone>` collections (not lights/cameras) into the blockout scene,
   applies the look, renders the agreed views to `out/assembledN/`.
 
-## 5. Integration checklist
+## 6. Integration checklist
 - GLBs → `public/models/<level>/`; JSON `glb` objects: `type: "glb"`, `url`, `physics: "none"`, `scale`
   {1,1,1}, `rotation` zeros, `position` = Blender-reported bbox centre; no colour/emissive overrides.
 - Every object needs a unique `id` and `rotation`; `glb` needs `scale`; lights are `type: "light"` +
@@ -97,10 +135,10 @@ fresh reviewer. Stop at PASS; expect 6–10 passes on a first design.
   Put the lights that matter most first, and never toggle one at runtime.
 - Ship a level test next to `src/level/GauntletLevel.test.ts` (colliders, spawns on decks, pads on decks, sidecar).
 - Top-level: `arena` (content extents), `"serverGeometry": "json"`, env incl. `shadowBounds` when content
-  projects beyond ±100. Add `index.json` and `rotation.json` entries (bots: see playbook §7).
+  projects beyond ±100. Add `index.json` and `rotation.json` entries (bots: see playbook §8).
 - Verify: parse the JSON, count by type, check positions against the reports, `glb_inspect` on the public copies.
 
-## 6. Visual loop
+## 7. Visual loop
 - Offline captures: `npx vite --config .pi/scratch/e2e/vite.nc.config.ts --port <free> --strictPort --host 127.0.0.1`
   (the config points `/ws` and `/api/rooms` at a dead port so the client keeps the `?level=` level), then
   `node .pi/scratch/e2e/shots.mjs <outDir> http://127.0.0.1:<port> <level> <views.json> [quality]`. `views.json` is
@@ -117,7 +155,7 @@ fresh reviewer. Stop at PASS; expect 6–10 passes on a first design.
   differences by impact, score /10, ≤ 5 concrete level-side changes. Tune materials, emissive intensities,
   lights and env (JSON) — code changes need the user's approval. Up to 3 iterations, then report.
 
-## 7. Pitfalls
+## 8. Pitfalls
 - Ports 5173/5175 and 8181 belong to other worktrees' live servers; always check `ss -ltnp`.
 - Running anything linked to the sim (`go test ./internal/room/ ./internal/server/`, `go run ./cmd/server`) needs an
   absolute `LD_LIBRARY_PATH` to `rocketraph-rl/target/release` (it is `librocketraph_sim.so`); building does not.
@@ -133,7 +171,7 @@ fresh reviewer. Stop at PASS; expect 6–10 passes on a first design.
 - Blender: `bmesh.ops.create_cone` takes `radius1/radius2` (fallback `diameter1/2`); view transforms
   available: Standard, Khronos PBR Neutral, Filmic, AgX (no ACES — emulate in numpy for targets).
 
-## 8. Finish
+## 9. Finish
 Review the diff with one fresh `reviewer` per pass until PASS (ask it to run `tsc`, `vitest`, `go vet`, scoped
 `go test`, to inject mutants mentally, and to flag anything that must not be committed). Commit in logical
 pieces with explicit paths (level-format support / server / level assets), conventional-commit style with a
