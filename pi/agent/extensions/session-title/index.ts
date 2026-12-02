@@ -28,8 +28,7 @@ export default function sessionTitle(pi: ExtensionAPI) {
 
 	// An empty value keeps the slot (undefined would drop it), so the title leads the line once set.
 	function show(ctx: ExtensionContext, name: string | undefined): void {
-		const label = name === undefined ? "" : `${ctx.ui.theme.fg("dim", STATUS_KEY)} ${name}`;
-		ctx.ui.setStatus(STATUS_KEY, label);
+		ctx.ui.setStatus(STATUS_KEY, name ?? "");
 	}
 
 	pi.registerTool({

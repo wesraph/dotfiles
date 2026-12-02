@@ -78,7 +78,6 @@ function setup(hasUI = true, isIdle: () => boolean = () => true) {
 		hasUI,
 		isIdle,
 		ui: {
-			theme: { fg: (color: string, text: string) => `<${color}>${text}` },
 			setStatus: mock.fn<(key: string, text: string | undefined) => void>(),
 		},
 	};
@@ -115,21 +114,21 @@ test("update_title names the session and shows the title next to the quota; sess
 		details: { title: "Fix login bug" },
 		terminate: false,
 	});
-	assert.deepEqual(lastStatus(ctx.ui.setStatus), ["title", "<dim>title Fix login bug"]);
+	assert.deepEqual(lastStatus(ctx.ui.setStatus), ["title", "Fix login bug"]);
 	const calls = ctx.ui.setStatus.mock.callCount();
 	await fire("session_start");
 	assert.equal(ctx.ui.setStatus.mock.callCount(), calls + 1);
-	assert.deepEqual(lastStatus(ctx.ui.setStatus), ["title", "<dim>title Fix login bug"]);
+	assert.deepEqual(lastStatus(ctx.ui.setStatus), ["title", "Fix login bug"]);
 });
 
 test("a title at the cap is kept whole and one past it is cut with an ellipsis", async () => {
 	const { ctx, title } = setup();
 	await title("x".repeat(MAX_TITLE_LENGTH));
-	assert.equal(lastStatus(ctx.ui.setStatus)?.[1], `<dim>title ${"x".repeat(MAX_TITLE_LENGTH)}`);
+	assert.equal(lastStatus(ctx.ui.setStatus)?.[1], "x".repeat(MAX_TITLE_LENGTH));
 	await title("y".repeat(MAX_TITLE_LENGTH + 1));
 	assert.equal(
 		lastStatus(ctx.ui.setStatus)?.[1],
-		`<dim>title ${"y".repeat(MAX_TITLE_LENGTH - 1)}…`,
+		`${"y".repeat(MAX_TITLE_LENGTH - 1)}…`,
 	);
 });
 
@@ -227,7 +226,7 @@ test("the status entry follows /name, and clearing the name keeps the slot empty
 	const { ctx, title, fire } = setup();
 	await title("First name");
 	await fire("session_info_changed", { name: "Renamed" });
-	assert.deepEqual(lastStatus(ctx.ui.setStatus), ["title", "<dim>title Renamed"]);
+	assert.deepEqual(lastStatus(ctx.ui.setStatus), ["title", "Renamed"]);
 	await fire("session_info_changed", { name: undefined });
 	assert.deepEqual(lastStatus(ctx.ui.setStatus), ["title", ""]);
 });
