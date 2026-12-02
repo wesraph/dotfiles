@@ -217,13 +217,19 @@ test("an unclean settlement asks nothing yet and still asks after the next clean
 	assert.equal(result.continue, true);
 });
 
-test("the status entry follows /name and its clearing", async () => {
+test("session_start claims the first slot of the status line before there is a title", async () => {
+	const { ctx, fire } = setup();
+	await fire("session_start");
+	assert.deepEqual(ctx.ui.setStatus.mock.calls.map((call) => call.arguments), [["title", ""]]);
+});
+
+test("the status entry follows /name, and clearing the name keeps the slot empty", async () => {
 	const { ctx, title, fire } = setup();
 	await title("First name");
 	await fire("session_info_changed", { name: "Renamed" });
 	assert.deepEqual(lastStatus(ctx.ui.setStatus), ["title", "<dim>title Renamed"]);
 	await fire("session_info_changed", { name: undefined });
-	assert.deepEqual(lastStatus(ctx.ui.setStatus), ["title", undefined]);
+	assert.deepEqual(lastStatus(ctx.ui.setStatus), ["title", ""]);
 });
 
 test("/update-title while idle sends a hidden message that starts a turn", async () => {

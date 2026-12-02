@@ -1,8 +1,9 @@
 /**
- * Session title written by the model through the update_title tool, shown in the
- * status bar next to the quota and in the terminal title (pi derives it from the
- * session name). After the first reply of a session without a title the agent is
- * asked to call the tool; /update-title asks again.
+ * Session title written by the model through the update_title tool, shown first on the
+ * status line (the footer lists statuses in first-set order and this extension loads before
+ * the others that set one) and in the terminal title (pi derives it from the session name).
+ * After the first reply of a session without a title the agent is asked to call the tool;
+ * /update-title asks again.
  */
 import type {
 	ExtensionAPI,
@@ -25,13 +26,10 @@ export default function sessionTitle(pi: ExtensionAPI) {
 	let titling = false;
 	let retitle = false;
 
+	// An empty value keeps the slot (undefined would drop it), so the title leads the line once set.
 	function show(ctx: ExtensionContext, name: string | undefined): void {
-		ctx.ui.setStatus(
-			STATUS_KEY,
-			name === undefined
-				? undefined
-				: `${ctx.ui.theme.fg("dim", STATUS_KEY)} ${name}`,
-		);
+		const label = name === undefined ? "" : `${ctx.ui.theme.fg("dim", STATUS_KEY)} ${name}`;
+		ctx.ui.setStatus(STATUS_KEY, label);
 	}
 
 	pi.registerTool({
