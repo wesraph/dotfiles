@@ -49,6 +49,21 @@ test("runOutcome: delivered answers notify", () => {
 	}
 });
 
+test("runOutcome: only the titler's call ends a run without an answer", () => {
+	const title = { type: "toolCall", id: "1", name: "update_title", arguments: {} };
+	const goal = { type: "toolCall", id: "2", name: "goal_complete", arguments: {} };
+	const ended = (content: unknown[]) => [{ role: "assistant", stopReason: "toolUse", content }];
+	assert.equal(runOutcome(ended([title])), "title-only");
+	assert.equal(runOutcome(ended([{ type: "text", text: "Setting the title." }, title])), "title-only");
+	assert.equal(
+		runOutcome(ended([{ type: "text", text: "All tests pass." }, goal])),
+		"success",
+		"a goal completing with its text is a delivered answer",
+	);
+	assert.equal(runOutcome(ended([title, goal])), "success");
+	assert.equal(runOutcome([assistant("stop")]), "success", "an empty reply is still a delivered one");
+});
+
 test("runOutcome: a run without an assistant message does not notify", () => {
 	assert.equal(runOutcome([]), "no-assistant-message");
 	assert.equal(runOutcome([{ role: "user", content: "hi" }]), "no-assistant-message");
@@ -149,6 +164,26 @@ test("agent_end: a delivered answer reaches the notify path", async (t) => {
 		await handler({ messages: [assistant("stop", "all done")] }, { cwd: "/tmp" });
 
 		assert.equal(bellCount(bell.mock.calls as readonly unknown[]), 1, "a successful run must notify");
+	} finally {
+		restoreEnv();
+	}
+});
+
+test("agent_end: a run that ended on the titler's call never notifies", async (t) => {
+	const restoreEnv = quietNotifyEnv();
+	try {
+		const handler = agentEndHandler();
+		const bell = t.mock.method(process.stdout, "write");
+		rmSync(CAPTURED_ARGV, { force: true });
+
+		await handler(
+			{ messages: [{ ...assistant("toolUse"), content: [{ type: "toolCall", id: "1", name: "update_title", arguments: {} }] }] },
+			{ cwd: "/tmp" },
+		);
+
+		assert.equal(existsSync(CAPTURED_ARGV), false, "a title run must not invoke notify-send");
+		assert.equal(bellCount(bell.mock.calls as readonly unknown[]), 0, "a title run must not notify");
+		assert.match(readFileSync(TEST_LOG, "utf8"), /skipped \(title-only\)/);
 	} finally {
 		restoreEnv();
 	}

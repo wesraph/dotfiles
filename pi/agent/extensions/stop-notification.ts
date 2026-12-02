@@ -41,7 +41,7 @@ function log(msg: string): void {
 }
 
 /** How the last assistant message of a run ended. */
-export type RunOutcome = "success" | "error" | "aborted" | "no-assistant-message";
+export type RunOutcome = "success" | "error" | "aborted" | "no-assistant-message" | "title-only";
 
 /**
  * Stop reasons that mean the model delivered nothing: request/runtime failures
@@ -54,6 +54,8 @@ const FAILED_STOP_REASONS: Record<string, RunOutcome> = {
 };
 
 const SUMMARY_MAX_LENGTH = 150;
+/** The session titler's tool (extensions/session-title): a run that ends on it carries no answer. */
+const TITLE_TOOL_NAME = "update_title";
 
 type MessageLike = { role?: unknown; stopReason?: unknown; content?: unknown };
 
@@ -65,10 +67,20 @@ function lastAssistantMessage(messages: readonly unknown[]): MessageLike | undef
 	return undefined;
 }
 
+/** Only the titler's own call ends a run with nothing to show; any other terminating tool (a
+ *  goal completing with its text, say) is a delivered answer. */
+function endsOnTitleCall(message: MessageLike): boolean {
+	if (!Array.isArray(message.content)) return false;
+	const calls = message.content.filter((part) => part?.type === "toolCall");
+	return calls.length > 0 && calls.every((part) => part.name === TITLE_TOOL_NAME);
+}
+
 export function runOutcome(messages: readonly unknown[]): RunOutcome {
 	const last = lastAssistantMessage(messages);
 	if (!last) return "no-assistant-message";
-	return FAILED_STOP_REASONS[(last.stopReason as string | undefined) ?? ""] ?? "success";
+	const failed = FAILED_STOP_REASONS[(last.stopReason as string | undefined) ?? ""];
+	if (failed) return failed;
+	return endsOnTitleCall(last) ? "title-only" : "success";
 }
 
 export function summarizeRun(messages: readonly unknown[]): string {
