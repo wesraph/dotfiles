@@ -39,7 +39,8 @@
     "openai/gpt-6.1-sol",
     "qwen3.8-27b",
     "zai-renaud/glm-5.3-flash",
-    "zai-renaud/glm-5.4"
+    "zai-renaud/glm-5.4",
+    "deeprelay/deepseek-v4.1-flash"
   ],
   "hideThinkingBlock": false,
   "retry": {

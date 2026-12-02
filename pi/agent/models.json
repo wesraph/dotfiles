@@ -80,6 +80,35 @@
     }
    ]
   },
+  "deeprelay": {
+   "baseUrl": "https://api.deeprelay.ai/v1",
+   "api": "openai-completions",
+   "apiKey": "$DEEPRELAY_API_KEY",
+   "models": [
+    {
+     "id": "deeprelay/deepseek-v4.1-flash",
+     "name": "DeepSeek V4.1 Flash (deeprelay)",
+     "reasoning": true,
+     "input": [
+      "text",
+      "image"
+     ],
+     "cost": {
+      "input": 0.045,
+      "output": 0.18,
+      "cacheRead": 0.0009,
+      "cacheWrite": 0
+     },
+     "contextWindow": 1048576,
+     "maxTokens": 65536,
+     "thinkingLevelMap": {
+      "off": "none",
+      "xhigh": "xhigh",
+      "max": "max"
+     }
+    }
+   ]
+  },
   "zai-renaud": {
    "baseUrl": "https://api.z.ai/api/coding/paas/v4",
    "api": "openai-completions",
@@ -93,7 +122,10 @@
     {
      "id": "glm-5.4",
      "name": "GLM-5.4 (Renaud)",
-     "input": ["text", "image"],
+     "input": [
+      "text",
+      "image"
+     ],
      "reasoning": true,
      "contextWindow": 1000000,
      "thinkingLevelMap": {
@@ -132,7 +164,8 @@
       "low": "low",
       "medium": "medium",
       "high": "xhigh",
-      "xhigh": "xhigh"
+      "xhigh": "xhigh",
+      "max": "max"
      },
      "compat": {
       "thinkingFormat": "chat-template",
@@ -147,7 +180,41 @@
       },
       "supportsDeveloperRole": false,
       "zaiToolStream": true
-     }
+     },
+     "maxTokens": 65536
+    },
+    {
+     "id": "deepseek-v4.1-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "contextWindow": 262144,
+     "reasoning": true,
+     "input": [
+      "text",
+      "image"
+     ],
+     "thinkingLevelMap": {
+      "minimal": null,
+      "low": "low",
+      "medium": "medium",
+      "high": "xhigh",
+      "xhigh": "xhigh",
+      "max": "max"
+     },
+     "compat": {
+      "thinkingFormat": "chat-template",
+      "chatTemplateKwargs": {
+       "enable_thinking": {
+        "$var": "thinking.enabled"
+       },
+       "reasoning_effort": {
+        "$var": "thinking.effort"
+       },
+       "preserve_thinking": true
+      },
+      "supportsDeveloperRole": false,
+      "zaiToolStream": true
+     },
+     "maxTokens": 65536
     }
    ]
   },
