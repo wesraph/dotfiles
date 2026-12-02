@@ -16,13 +16,47 @@ worker says so, and not when the mechanical checks pass (those are a gate, not t
 - For Rocketraph garage parts read `references/rocketraph-parts.md` first; it has the contract,
   the attach points, the palette and the commands.
 
-## Roles (subagents; one writer per worktree)
+## Roles (fresh agents; one writer per worktree)
 
-- **worker** (parent model): edits the Blender module, runs build/export/check, renders, commits.
-- **reviewer** (parent model, `context: "fresh"`, must be able to view PNGs through the read tool):
-  scores the renders. Never show it the worker's description of the work — only the target
-  description, the contract summary, the rubric and the images. Keep one review to ≤ 7 images
-  (GLM reviewers hit their output cap beyond that).
+- **worker** (parent model, **fresh every round**): edits the Blender module, runs build/export/check,
+  renders. It gets only the brief, the contract, the current module, `notes.md` and the round's
+  review reports — never the previous worker's transcript (long contexts degenerate: a model
+  looped on one thought for 40k tokens and quit mid-loop).
+- **reviewers** (parent model, `context: "fresh"`, must be able to view PNGs through the read tool):
+  three per round, in parallel, each with a lens — silhouette & proportions, features & detail,
+  geometry & finish. Never show them the worker's description of the work — only the brief, the
+  rubric, the images, the mesh table and the notes' rejected findings. Keep one review to ≤ 7
+  images (GLM reviewers hit their output cap beyond that).
+- **planner** (fresh, read-only): only when the loop stops progressing (see Stop).
+- Every agent runs on the **model under test**: never let one pick another model.
+
+## Grading rules (from review-loop)
+
+1. **Identity first.** Every reviewer starts with `IDENTITY: yes|no — <reason>`: from the side and
+   front views only, does the whole shape instantly read as the target's identity (`IDENTITY` in the
+   target file, else the brief's)? A "no" caps that reviewer's score at 70, and its structural fix is
+   the worker's first job. (A generic rubric let a boxy-cabbed "Baja bug" score 96 on silhouette
+   while the side read as a pickup.)
+2. **Proven deductions only, and the score is computed.** One line per defect:
+   `DEDUCT <points> | <criterion> | <image, region> | <proof> | <fix>`; a placement claim's proof is
+   the mesh's row in the mesh table (`scripts/dump_meshes.py`). The score is 100 minus the sum of the
+   DEDUCT points (then the identity cap) — a number the reviewer writes is ignored, so the grade
+   traces to its findings (a declared score swung 94 → 85 on the same model). Without proof it is a
+   `NEEDS` line: no points, and the worker never acts on it.
+3. **NEEDS lines are resolved, not carried.** The next round's geometry reviewer gets the last
+   round's NEEDS items and must turn each into a proven DEDUCT or a `DROPPED <item> | why` line.
+4. **Pass rule: median ≥ PASS and no reviewer under PASS − 5**, two consecutive rounds. (The lowest
+   of three noisy scores, twice, is out of reach above ~90 even for a good model.) A reviewer whose
+   report has no `IDENTITY` line is re-run fresh; it is never counted as clean.
+5. **A planner's plan is binding.** The planner ends with `MUST_CHANGE: <mesh names>`; the next
+   worker gets the plan alone (no fix lists, which pull it back to tuning numbers), and if the next
+   mesh table shows none of those meshes changed, a fresh worker gets the plan again before the
+   round is reviewed.
+6. **`notes.md` is the loop's only memory**, rewritten (never appended) by each worker, ≤ 800
+   words, three sections: `## Open`, `## Rejected` (finding + why), `## Tried`. Reviewers get only
+   the Rejected section; nothing ever tells a reviewer where to look.
+7. **The gate is ground truth.** Build/export/check must pass before a round is reviewed; a
+   failing gate goes back to a fresh worker without spending a review, and overrides any grade.
 
 ## Procedure
 
@@ -35,15 +69,18 @@ worker says so, and not when the mechanical checks pass (those are a gate, not t
    lighting and framing every round** (`scripts/render_views.py`; a "worn on the car" render or
    in-game capture when the target attaches to a car). It reports the image paths and a one-line
    diff of what changed.
-2. **Score**: a fresh reviewer reads every image and returns `SCORE <n>/100` plus itemised
-   deductions — image file, region, what is wrong, the fix. A deduction needs proof in the image;
-   without it the reviewer writes "needs verification" and deducts nothing.
-3. **Fix**: the worker receives only the reviewer's fix list, highest impact first. Re-render,
-   then a **fresh** reviewer re-scores (a resumed reviewer has seen the previous round and would
-   grade the improvement, not the model).
-4. **Stop**: two consecutive fresh reviews ≥ **85** (the owner's done rule; a literal 100 is not reachable with
+2. **Score**: three fresh reviewers (one per lens) read every image and the mesh table and each
+   return the `IDENTITY` verdict and `DEDUCT` / `NEEDS` / `DROPPED` lines under the grading rules
+   above; the driver computes each score and the round's median and lowest.
+3. **Fix**: a **fresh** worker receives the brief, `notes.md` and the three reports, fixes the
+   proven deductions highest impact first, rewrites `notes.md`. Re-render, then **fresh**
+   reviewers re-score (a resumed reviewer has seen the previous round and would grade the
+   improvement, not the model).
+4. **Stop**: two consecutive passing rounds at **85** (rule 4 above; the owner's done rule; a literal 100 is not reachable with
    fresh reviewers judging renders - scores oscillate ±6 between reviewers) · or 100/100 if it comes · or 6 rounds
-   per launch · or two consecutive rounds gaining under 5 points (plateau). Then the worker reports the residual
+   per launch · **no progress**: two consecutive rounds gaining under 5 points → a fresh planner reads the notes,
+   scores and reports and proposes a genuinely different approach for the next worker; still no progress after it →
+   stop and report the blocker. Then the worker reports the residual
    deductions verbatim; a plateaued part continues with a fresh worker in a new launch. **The fit check is a second
    gate**: `tools/cars/fit_check.py --strict` green on every body (and `tests/parts-fit.spec.ts` strict in game) — a
    part is done only when both hold.
@@ -82,7 +119,21 @@ Round <n> for <target>. Contract: <file + section>. Reviewer findings, fix in th
 commit. Report in ≤ 250 words: commits, check output lines, image paths, what changed per finding.
 ```
 
-## Scripted loop (one workflow call)
+## Scripted loop (fresh processes, no extension) — preferred
+
+`scripts/loop.sh <target.env>` runs the whole procedure with every worker, reviewer and planner a
+fresh `pi -p` process pinned to one model (`--no-extensions`, so no agent can delegate to another
+model). Use it whenever the model under test must do all the work, and for any model that degrades
+over long sessions. The target file (bash, sourced from the repo root) sets `NAME`, `MODEL`,
+`THINKING`, `BRIEF`, `MODULE`, `ALLOWED`, `GLB`, `GATE`, optional `INIT_PROMPT` (round-0 worker
+when the module does not exist yet), `IDENTITY` (what it must read as), `PASS` (85), `MAX_ROUNDS` (6),
+`COMMIT` (0/1), `OUT`; see the
+script's header. Each round renders the 7 standard views with `render_views.py` and the mesh table
+with `dump_meshes.py`. Outputs under `OUT`: `round-<n>/{silhouette,detail,geometry,worker}.md`,
+renders, `meshes.tsv`, `notes.md`, `scores.tsv`, `loop.log`. Exit 0 = done, 1 = gate or render
+failure, 2 = stuck after the planner. Run it in the background; it takes hours on a local model.
+
+## Scripted loop (one workflow call, pi-subagents)
 
 ```js workflow
 const target = "…";
@@ -92,7 +143,7 @@ let worker = await runs.run("model-1", { agent: "worker", task: brief });
 let review = await runs.run("score-1", { agent: "reviewer", context: "fresh", task: scorePrompt(worker.output) });
 const score = (text) => Number((/SCORE (\d+)\/100/.exec(text) || [, 0])[1]);
 for (let round = 2; round <= 6 && score(review.output) < 100; round++) {
-  worker = await runs.run(`model-${round}`, { resume: worker.runId, task: `Reviewer findings, fix in this order:\n${review.output}` });
+  worker = await runs.run(`model-${round}`, { agent: "worker", context: "fresh", task: `${brief}\nRead notes.md. Reviewer findings, fix the proven ones in this order:\n${review.output}` });
   review = await runs.run(`score-${round}`, { agent: "reviewer", context: "fresh", task: scorePrompt(worker.output) });
 }
 return review.output;
