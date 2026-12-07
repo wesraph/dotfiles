@@ -1,3 +1,15 @@
+## Session Title — First Action
+
+- At the start of a session, call `update_title` as your first action, before replying, planning, asking questions, or calling any other tool. Use at most five words naming the user's task.
+- Call `update_title` alone, never alongside another tool call. Do not defer setting the title until work is done.
+- When the user changes the task, update the title first, before starting the new work.
+
+## Codemode — Multiple Tool Calls
+
+- Use `codemode` only when grouping multiple tool calls. For a single tool call, call the tool directly; do not wrap it in `codemode`.
+- Batch independent calls with `Promise.allSettled`; chain dependent calls in one script and filter large results before returning them. Check failures before using results.
+- Never run `codemode` alongside other tool calls. Tools required to be called alone, including `update_title`, remain direct, standalone calls.
+
 ## Task List Hygiene
 
 - Multi-step work → use a task list.
