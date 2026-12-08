@@ -30,6 +30,8 @@ type Status = ReturnType<typeof mock.fn<(key: string, text: string | undefined) 
 const TOOL_NAME = "update_title";
 const COMMAND_NAME = "update-title";
 const MAX_TITLE_LENGTH = 40;
+const START_TITLE_PROMPT =
+	"Before any other tool call or reply, call update_title with a title of at most five words naming the main subject of the user's request. Then carry on with the user's request.";
 const FIRST_TITLE_PROMPT =
 	"Call update_title with a title of at most five words naming what the user is asking for in this session. Make no other tool call and write nothing else.";
 const UPDATE_TITLE_PROMPT =
@@ -151,6 +153,37 @@ test("the first reply of an untitled session asks for a title once", async () =>
 	// The /update-title run (a custom start) is not a user prompt either: it cannot arm a request.
 	await fire("before_agent_start", { messageType: "custom" });
 	assert.equal(await fire("agent_before_settle", COMPLETED_SETTLE), undefined);
+});
+
+test("the first user prompt of an untitled session carries the title request up front", async () => {
+	const { fire, title } = setup();
+	const result = (await fire("before_agent_start", { messageType: "user" })) as {
+		message: unknown;
+	};
+	assert.deepEqual(result.message, {
+		customType: "title-request",
+		content: START_TITLE_PROMPT,
+		display: false,
+	});
+	// Titling up front must not cut the run short: the model carries on with the request.
+	assert.equal((await title("Named up front")).terminate, false);
+
+	const again = setup();
+	await again.fire("before_agent_start", { messageType: "user" });
+	const second = (await again.fire("before_agent_start", {
+		messageType: "user",
+	})) as { message?: unknown };
+	assert.ok(second.message, "an untitled session asks again on the next user prompt");
+
+	const named = setup();
+	await named.title("Named by /name");
+	assert.equal(await named.fire("before_agent_start", { messageType: "user" }), undefined);
+
+	const headless = setup(false);
+	assert.equal(await headless.fire("before_agent_start", { messageType: "user" }), undefined);
+
+	const custom = setup();
+	assert.equal(await custom.fire("before_agent_start", { messageType: "custom" }), undefined);
 });
 
 test("only a run the extension asked for ends on the tool call", async () => {

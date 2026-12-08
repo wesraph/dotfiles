@@ -2,8 +2,8 @@
  * Session title written by the model through the update_title tool, shown first on the
  * status line (the footer lists statuses in first-set order and this extension loads before
  * the others that set one) and in the terminal title (pi derives it from the session name).
- * After the first reply of a session without a title the agent is asked to call the tool;
- * /update-title asks again.
+ * A user prompt in a session without a title carries a request to call the tool before any
+ * other work; a run that ignores it is asked again when it settles. /update-title asks again.
  */
 import type {
 	ExtensionAPI,
@@ -18,8 +18,19 @@ const CUSTOM_TYPE: string = "title-request";
 const MAX_TITLE_LENGTH: number = 40;
 const ELLIPSIS: string = "…";
 const COMPLETED_OUTCOME: string = "completed";
+const START_TITLE_PROMPT: string = `Before any other tool call or reply, call ${TOOL_NAME} with a title of at most five words naming the main subject of the user's request. Then carry on with the user's request.`;
 const FIRST_TITLE_PROMPT: string = `Call ${TOOL_NAME} with a title of at most five words naming what the user is asking for in this session. Make no other tool call and write nothing else.`;
 const UPDATE_TITLE_PROMPT: string = `Call ${TOOL_NAME} with a title of at most five words naming the task the user has been working on in this session so far, judged from the whole conversation and not from this message. Make no other tool call and write nothing else.`;
+
+/** The up-front title request a user prompt in an untitled, UI session carries. */
+function upfrontTitleRequest(
+	hasUI: boolean,
+	sessionName: string | undefined,
+): { customType: string; content: string; display: boolean } | undefined {
+	return hasUI && sessionName === undefined
+		? { customType: CUSTOM_TYPE, content: START_TITLE_PROMPT, display: false }
+		: undefined;
+}
 
 export default function sessionTitle(pi: ExtensionAPI) {
 	let wantsTitle = false;
@@ -79,10 +90,16 @@ export default function sessionTitle(pi: ExtensionAPI) {
 	});
 
 	// A user prompt arms the request and ends any titling; the runs titling starts are not user prompts.
-	pi.on("before_agent_start", (event) => {
+	pi.on("before_agent_start", (event, ctx) => {
 		if (event.messageType !== "user") return;
 		wantsTitle = true;
 		titling = false;
+		// Pi appends the returned message after the prompt, so the request lands as the run's most
+		// recent instruction: the model titles before any other work, then carries on in the same run.
+		// titling stays false so the tool call cannot terminate the run; the settle fallback below
+		// still covers a run that ignores this.
+		const request = upfrontTitleRequest(ctx.hasUI, pi.getSessionName());
+		if (request !== undefined) return { message: request };
 	});
 
 	// Loaded after auto-continue-truncated (alphabetical), so a truncated reply's own continuation

@@ -1,8 +1,9 @@
 ## Session Title — First Action
 
-- At the start of a session, call `update_title` as your first action, before replying, planning, asking questions, or calling any other tool. Use at most five words naming the user's task.
+- At the start of a session, call `update_title` as your first action, before replying, planning, asking questions, or calling any other tool. Use at most five words naming the session's main subject.
 - Call `update_title` alone, never alongside another tool call. Do not defer setting the title until work is done.
-- When the user changes the task, update the title first, before starting the new work.
+- The title names the main subject of the session, not the current action, step or subtask. Set it once and leave it: never re-title after actions, task-list updates, or progress within the same subject.
+- Only re-title when the user genuinely switches to a different subject; then update it first, before starting the new work.
 
 ## Codemode — Multiple Tool Calls
 
