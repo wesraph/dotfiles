@@ -193,6 +193,32 @@ ticked without being done:
   producer and every consumer path (accept, pin, edit, export). Unbounded
   on one side, capped on the other = stuck state (endless retry, a save
   that can never succeed).
+- **Rows in flight at deploy:** for each value decided when a row is
+  written (a mode, a flag, a status set at request time), list the rows
+  already written under the old rule and still live at deploy (building,
+  in review, queued). Left out of the new rule with no backfill →
+  CONFIRMED "existing <rows> keep the old behaviour".
+- **Every exit of a state:** for each state the branch adds behaviour to,
+  enumerate every transition out of it — the happy path, each error
+  branch, a missing dependency (nil client), a failed claim, a sweeper or
+  timeout job, a scale-down mid-run. The new guarantee must hold on each;
+  one exit without it → CONFIRMED.
+- **Paired assumptions:** when one place skips, excludes or defers X
+  because another place handles X (a check skips what a later step drops,
+  a cache trusts what a writer invalidates), the two must use the same
+  predicate on every path. Different predicates, or a path where only one
+  runs → CONFIRMED.
+- **Failure compared with base:** for each destructive or irreversible
+  step placed before a call that can fail (model, network, queue), state
+  what a failure of that call leaves behind, on the branch and on base.
+  Worse than base → CONFIRMED, for every caller and mode that reaches it,
+  not only the one the branch was written for.
+- **Shared budgets:** for each deadline or budget several steps share,
+  can an earlier step use it all and leave a later one no time at all? Yes
+  → CONFIRMED "starved: <step>".
+- **Mode read from shared state:** a branch on a column or flag that
+  another concurrent path also writes (instead of a parameter the caller
+  passes) → trace the concurrent path: it takes the mode too.
 
 #### C. Inputs, guards, replaced code
 

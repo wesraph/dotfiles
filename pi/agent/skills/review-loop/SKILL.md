@@ -111,6 +111,19 @@ look: no "focus on", no list of the code the last fixes touched as a hint.
 A reviewer steered toward the latest fix re-reviews the fix and misses the
 rest of the branch.
 
+**What the notes may exempt.** Only the user's own decisions, each quoted
+from the user's message. A decision the loop made (yours, a reviewer's, a
+fix's) is never exempt: it goes to the user as a design question, then
+becomes a quoted user decision or is reverted. The reviewer prompt says
+that an exemption covers the choice itself, never its effects on other
+paths (failure paths, other callers, other modes of the same entry point):
+a bug those effects cause is reported, whatever the notes say.
+
+**What counts as refuted.** Proof that the scenario cannot happen (a guard
+on the path, a constraint, a failing repro). "The window is small", "not
+significant", "rare" or "bounded" judges severity, not truth: the item stays
+open as a nit.
+
 ### Step 2 — Review pass (in fresh subagents)
 
 **Size the pass first.** Count the change surface
@@ -174,8 +187,10 @@ fixes depend on its result). Its prompt contains only:
 - its area (or "cross-cutting" with its categories), when the diff is split,
 - the scoped suite result (log path, failing and skipped tests) when you
   ran it once for a split pass, and the path its report must be written to,
-- the current `notes.md` (refuted hypotheses, so it does not re-report them).
-  Refuted hypotheses only — never pass "tests X/Y are fine" or a prior
+- the current `notes.md` (refuted hypotheses, so it does not re-report them;
+  quoted user decisions, with the rule that only the choice is exempt, not
+  its effects on other paths).
+  Never pass "tests X/Y are fine" or a prior
   grade: a test verdict is re-earned every pass (by the per-test mutants,
   when running the `branch-review-deep` variant),
 - the instruction to load and run `branch-review` verbatim, never edit the
@@ -192,7 +207,10 @@ rules: a fix aimed at a false positive is wasted work and often a new bug.
 For each **CONFIRMED** issue from the pass:
 
 1. Re-read the live code around the issue (not just the diff).
-2. Write the minimal fix that resolves the proven scenario.
+2. Write the minimal fix that resolves the proven scenario. A fix that
+   changes behaviour beyond the finding — widens when a step runs, which
+   callers or modes it covers, what a failure leaves behind — is a design
+   change: put it to the user before the next pass, like a design finding.
 3. Add or update a test that would have caught it, when feasible. The test
    must pass `branch-review`'s test gate and junk-test checks, and must fail
    on the pre-fix code for the intended reason: revert the fix, run the test,
@@ -227,7 +245,9 @@ note, "declined to judge" item or side effect with a concrete cost (failure,
 load, data exposure, metric skew) is an open question: send it back to the
 next reviewer as a lead, or put it to the user. Never write "accepted",
 "tradeoff" or "follow-up" into code, README or PR text on the reviewer's
-word alone — only after the user accepted it.
+word alone — only after the user accepted it. A report that asks to
+"confirm with the user" (or downgrades a finding because the notes called
+it deliberate) blocks the next pass until the user has answered.
 
 ### Step 4 — Re-review (the loop)
 
