@@ -21,6 +21,15 @@
 - `bash` has a **60s default timeout** (injected when you omit `timeout`) despite its description saying otherwise — exceeding it kills the command. Pass `timeout` (seconds) explicitly, or `bg_run` for builds, test suites, servers, watchers.
 - **Never** run recursive scans rooted at `/` or `~` (`find /`, `find ~`, `grep -r /`, `du /`, `ls -R /`) — they crawl `/proc`, `/sys`, mounts and `node_modules` and never finish. Scope to the project; prefer `fffind`/`ffgrep`/`symbol_search`. To locate a file outside the project: `locate`/`fd` on a narrow directory, with `-maxdepth` and an explicit `timeout`.
 
+## Toolchain Caches — Shared, Never Per-Task
+
+Go's defaults are the one cache every session, worktree, subagent and tool (`go build`/`test`/`vet`, `gopls`, `staticcheck`) reuses: `GOCACHE=~/.cache/go-build`, `GOMODCACHE=~/go/pkg/mod`, `GOTMPDIR` unset. A new cache path is a cold cache — full rebuild of stdlib and deps, slower and bigger — and `go clean -cache` wipes reuse for every other project. So:
+
+- Never set `GOCACHE`, `GOMODCACHE`, `GOTMPDIR`, `TMPDIR` or `XDG_CACHE_HOME` in a command, script, Makefile invocation, bg_run or subagent prompt. Never `mkdir` a fresh cache (`gocache-fresh`, `/var/tmp/gobuild`, `.pi/scratch/gocache*`) — not for a bisect, a mutation pass, a review pass or a "stale cache" hunch. Mutation passes share the default cache: a mutant is a different source, so it never hits the clean build's entries anyway.
+- Never `go clean -cache`/`-modcache` and never `-a`/`-work` without the user's explicit approval in the current task. Disk full or "stale cache" suspicion: measure first (`df -h /tmp`, `du -sh $(go env GOCACHE)`), report the numbers, ask. A failing build is a code or environment problem — fix that, do not fork or wipe the cache.
+- One exception, only when `/tmp` is a small tmpfs that cannot hold the build: set the single fixed `GOTMPDIR=$HOME/.cache/gotmp` — never a per-task or per-project name, never inside the module tree (`./...` walks it as a package), nothing in it but Go's own `go-build*` dirs (logs and outputs go to `.pi/scratch/`). After a killed or timed-out `go` run: `rm -rf "$GOTMPDIR"/go-build*`.
+- Scratch copies of a tree for gofmt/grep (`git archive | tar -x`) go to `.pi/scratch/` in the project and are removed when the task ends — never to `~/.cache/`. Existing one-off cache dirs you inherit are leftovers, not the pattern: do not reuse them, and do not delete them unless the user asks.
+
 ## Waiting — Event-Driven, Never Sleep-Polling
 
 Never `sleep`, `sleep N && ...`, or sleep→check loops: they waste turns and never know the real moment. Block on the event itself:
@@ -120,7 +129,7 @@ Verify with a GET of the same URL. `draft` is read-only via the API (the user cl
 
 ## Model Family for Spawned Agents and Pi
 
-Check `PI_MODEL` before any `subagent` or `spawn_pi`. The child's model must come from the same family — no exceptions, in any direction (no Anthropic↔Qwen, GLM↔Qwen, Anthropic↔GLM):
+Check `PI_MODEL` before any `subagent` or `spawn_pi`. By default, the child's model must come from the same family — no cross-family switching on your own (no Anthropic↔Qwen, GLM↔Qwen, Anthropic↔GLM). **Exception:** if the user explicitly asks for or allows using another model, you may use it (including cross-family) for `subagent` or `spawn_pi`. Otherwise:
 
 - Anthropic parent (`claude-*`, `anthropic/*`) → Anthropic child. Light-duty children — `scout`/recon, `doc-searcher`, `researcher`, or any agent that only gathers or summarizes — MUST use `model: "anthropic/claude-haiku-5-5:low"` (Haiku 5.5, low thinking). Recon doesn't need a frontier model, whatever the parent is (`claude-opus-*`, `claude-fable-*`, …). `worker`/`reviewer`/`planner`/`oracle` stay on the parent model.
 - GLM parent (`glm-*`) → GLM child. Scout/recon under `glm-5.3`: `model: "zai-renaud/glm-5.3-flash"`.
