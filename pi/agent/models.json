@@ -153,7 +153,7 @@
     {
      "id": "qwen3.8-27b",
      "name": "Qwen3.8-27B (Q6_K_XL)",
-     "contextWindow": 256000,
+     "contextWindow": 310000,
      "reasoning": true,
      "input": [
       "text",
