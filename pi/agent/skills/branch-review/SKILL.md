@@ -78,7 +78,7 @@ go test -v $PKGS 2>&1 | grep -E -- '--- (SKIP|FAIL)'   # or the project's equiva
 ```
 
 - Never the whole suite. Add packages of direct dependents of changed
-  exported symbols (`lsp_navigation references` / `ffgrep`). `-race` only
+  exported symbols (`ffgrep`). `-race` only
   when the diff touches concurrency in those packages.
 - An orchestrator-provided suite result (split pass) replaces this run: run
   only your own repro and mutant tests.
@@ -403,11 +403,9 @@ or **N/A** (dead/unreachable). One at a time.
 5. Read the live code, not just the diff.
 6. Check startup ordering (a blocking wait before `Start()` makes
    dependent code safe).
-7. Check the method is called at all (`ffgrep`, `lsp_navigation
-   references`).
+7. Check the method is called at all (`ffgrep`).
 
-Tools: `lsp_navigation` (references, definition), `ast_grep_search`,
-`ffgrep`, `read` with offset/limit.
+Tools: `ffgrep`, `read` with offset/limit.
 
 **Phase 2b — Re-derivation.** For each CONFIRMED issue, re-derive it from
 the diff and cited lines only, not your earlier reasoning. Ask what guard,

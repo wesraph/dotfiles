@@ -1,12 +1,11 @@
 {
-  "lastChangelogVersion": "1.6.1",
+  "lastChangelogVersion": "1.10.0",
   "defaultProvider": "zai-renaud",
   "defaultModel": "glm-5.4",
   "packages": [
     "git:github.com/nicobailon/pi-subagents@55aff45b2ec4d365175fcd2b7dbcde51adda478d",
     "git:github.com/nicobailon/pi-powerline-footer@eeacaa2ca5097328c548d85f8173f033f6752d81",
     "npm:@ifi/oh-pi-themes@0.5.1",
-    "npm:pi-lens@4.5.2",
     "npm:@ff-labs/pi-fff",
     "npm:@narumitw/pi-goal@0.55.5",
     "npm:pi-anthropic-oauth@0.3.11",
@@ -61,10 +60,8 @@
   "extensionChangelogVersions": {
     "{\"source\":\"git:github.com/nicobailon/pi-subagents@d75001352364e7ae0a48d8ebd1d4aa16bab2e5c7\",\"scope\":\"user\"}": "0.88.1",
     "{\"source\":\"git:github.com/nicobailon/pi-powerline-footer@eeacaa2ca5097328c548d85f8173f033f6752d81\",\"scope\":\"user\"}": "0.22.0",
-    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.5.1",
     "{\"source\":\"npm:@narumitw/pi-goal\",\"scope\":\"user\"}": "0.55.3",
     "{\"source\":\"git:github.com/nicobailon/pi-subagents@55aff45b2ec4d365175fcd2b7dbcde51adda478d\",\"scope\":\"user\"}": "0.90.0",
-    "{\"source\":\"npm:pi-lens@4.5.2\",\"scope\":\"user\"}": "4.5.2",
     "{\"source\":\"npm:@narumitw/pi-goal@0.55.5\",\"scope\":\"user\"}": "0.55.5"
   }
 }

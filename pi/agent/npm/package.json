@@ -6,7 +6,6 @@
     "@ifi/oh-pi-themes": "^0.5.1",
     "@juicesharp/rpiv-ask-user-question": "^2.13.9",
     "@narumitw/pi-goal": "^0.55.5",
-    "pi-anthropic-oauth": "^0.3.11",
-    "pi-lens": "^4.5.2"
+    "pi-anthropic-oauth": "^0.3.11"
   }
 }
