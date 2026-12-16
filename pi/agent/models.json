@@ -219,6 +219,17 @@
    ]
   },
   "openai": {
+   "models": [
+    {
+     "id": "gpt-6.3-astra",
+     "name": "GPT-6.3 Astra",
+     "api": "openai-responses",
+     "reasoning": true,
+     "thinkingLevelMap": { "off": null, "minimal": null, "xhigh": "xhigh", "max": "max" },
+     "input": ["text", "image"],
+     "contextWindow": 1000000
+    }
+   ],
    "modelOverrides": {
     "gpt-6.2-sol": {
      "contextWindow": 1000000
